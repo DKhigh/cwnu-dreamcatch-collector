@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
 """
-국립창원대학교 드림캐치(DREAMCATCH) '모집중' 비교과 프로그램 자동 수집기
+국립창원대학교 드림캐치(DREAMCATCH) '모집중' 비교과 프로그램 자동 수집기 (Public JSON 전용)
+- 비밀번호/Secrets 불필요
+- 수집 결과를 dreamcatch_raw.json으로 저장해 GitHub 저장소에 커밋
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
-import smtplib
 import sys
 import time
 from datetime import datetime, timezone, timedelta
-from email.mime.text import MIMEText
 from typing import Any
 
 import requests
@@ -224,28 +223,12 @@ def collect_dreamcatch(max_pages: int = 3, delay_sec: float = 1.5, active_only: 
     }
 
 
-def send_gmail(payload: dict[str, Any], gmail_user: str, app_password: str, to_addr: str) -> None:
-    today_str = datetime.now(KST).strftime("%Y-%m-%d")
-    subject = f"[드림캐치주간원시] {today_str} ({payload['total_programs']}건)"
-    body = json.dumps(payload, ensure_ascii=False, indent=2)
-
-    msg = MIMEText(body, _subtype="plain", _charset="utf-8")
-    msg["Subject"] = subject
-    msg["From"] = gmail_user
-    msg["To"] = to_addr
-
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20) as smtp:
-        smtp.login(gmail_user, app_password)
-        smtp.sendmail(gmail_user, [to_addr], msg.as_string())
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="국립창원대 드림캐치 모집중 프로그램 수집기")
     parser.add_argument("--max-pages", type=int, default=3)
     parser.add_argument("--delay", type=float, default=1.5)
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--output", type=str, default="dreamcatch_raw.json")
-    parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
     payload = collect_dreamcatch(
@@ -263,20 +246,6 @@ def main() -> int:
     )
     for err in payload["errors"]:
         print(f"  - ERROR: {err}", file=sys.stderr)
-
-    if args.dry_run:
-        return 0
-
-    gmail_user = os.environ.get("GMAIL_USER", "").strip()
-    app_password = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
-    to_addr = os.environ.get("GMAIL_TO", gmail_user).strip()
-
-    if not gmail_user or not app_password:
-        print("[오류] GMAIL_USER 또는 GMAIL_APP_PASSWORD가 설정되지 않았습니다.", file=sys.stderr)
-        return 1
-
-    send_gmail(payload, gmail_user, app_password, to_addr)
-    print(f"[발송 완료] {to_addr} 로 [드림캐치주간원시] 메일을 전송했습니다.")
     return 0
 
 

@@ -5,14 +5,12 @@ on:
     # 매주 월요일 13:45 KST (UTC 04:45)
     - cron: "45 4 * * 1"
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: "true로 설정하면 이메일 발송 없이 JSON 아티팩트만 저장"
-        required: false
-        default: "false"
+
+permissions:
+  contents: write
 
 jobs:
-  collect-and-email:
+  collect-and-commit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -31,21 +29,16 @@ jobs:
           pip install requests beautifulsoup4 lxml
 
       - name: Collect DreamCatch active programs
-        env:
-          GMAIL_USER: ${{ secrets.GMAIL_USER }}
-          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          GMAIL_TO: ${{ secrets.GMAIL_TO }}
-        run: |
-          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
-            python fetch_dreamcatch.py --dry-run --output dreamcatch_raw.json
-          else
-            python fetch_dreamcatch.py --output dreamcatch_raw.json
-          fi
+        run: python fetch_dreamcatch.py --output dreamcatch_raw.json
 
-      - name: Upload raw JSON artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dreamcatch-raw-json
-          path: dreamcatch_raw.json
-          retention-days: 14
+      - name: Commit and push updated JSON
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dreamcatch_raw.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update dreamcatch_raw.json ($(date -u +'%Y-%m-%d'))"
+            git push
+          else
+            echo "No changes to dreamcatch_raw.json"
+          fi
